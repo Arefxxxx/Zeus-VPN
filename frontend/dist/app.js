@@ -7,7 +7,7 @@ const api = () => window.go.main.App;
 const translations = {
   en: {
     brandTagline: "THE ART OF DIGITAL PROTECTION", minimize: "Minimize", close: "Close",
-    introKicker: "THE ART OF DIGITAL PROTECTION", introPreparing: "Preparing your command center", introConnectingBridge: "Connecting to the application bridge", introReadingState: "Reading the application state", introStateReady: "Application state ready", introError: "The application could not read its initial state.", introLocalEngine: "Local application engine", retry: "Retry",
+    introKicker: "THE ART OF DIGITAL PROTECTION", introPreparing: "Preparing your command center", introConnectingBridge: "Connecting to the application bridge", introReadingState: "Reading the application state", introStateReady: "Application state ready", introError: "The application could not read its initial state.", introLocalEngine: "Local application engine", introBridgeUnavailable: "The app connection is not ready. Open the installed ZEUS VPN app and try again.", introStateTimeout: "The app did not answer in time. Please try again.", retry: "Retry",
     accountAccess: "ACCOUNT ACCESS", welcomeToZeus: "Welcome to ZEUS", signInMozilla: "Sign in with your Mozilla account", email: "Email", password: "Password", signIn: "Sign in", signInWithFirefox: "Sign in with Firefox", cancel: "Cancel", loginHint: "The Mozilla sign-in page opens inside this window.", freeMozilla: "Free with any Mozilla account · 50 GB per month", createAccount: "Create a free account",
     navigation: "NAVIGATION", primaryNavigation: "Primary navigation", mobileNavigation: "Mobile navigation", liveChart: "Live session traffic chart", commandCenter: "Command Center", locations: "Locations", statistics: "Statistics", activity: "Activity", settings: "Settings", home: "Home", protectedByMozilla: "Protected by Mozilla",
     commandCenterEyebrow: "COMMAND CENTER", commandCenterTitle: "Your protection, at a glance.", commandCenterLead: "A clear view of the connection that protects your digital life.", connectionState: "CONNECTION STATE", connect: "Connect", disconnect: "Disconnect", stateDisconnected: "Disconnected", stateConnecting: "Connecting", stateConnected: "Connected", stateDisconnecting: "Disconnecting", stateReconnecting: "Reconnecting", tapToConnect: "Choose a location, then establish protection.", securingConnection: "Securing your connection", protectedNow: "Your traffic is protected", disconnecting: "Closing the secure route", reconnecting: "Connection lost, retrying", actualStateOnly: "Actual network state only",
@@ -22,7 +22,7 @@ const translations = {
   },
   fa: {
     brandTagline: "هنرِ حفاظت دیجیتال", minimize: "کوچک‌کردن", close: "بستن",
-    introKicker: "هنرِ حفاظت دیجیتال", introPreparing: "در حال آماده‌سازی مرکز فرماندهی", introConnectingBridge: "در حال اتصال به پل برنامه", introReadingState: "در حال خواندن وضعیت برنامه", introStateReady: "وضعیت برنامه آماده است", introError: "برنامه نتوانست وضعیت اولیه را بخواند.", introLocalEngine: "موتور محلی برنامه", retry: "تلاش دوباره",
+    introKicker: "هنرِ حفاظت دیجیتال", introPreparing: "در حال آماده‌سازی مرکز فرماندهی", introConnectingBridge: "در حال اتصال به پل برنامه", introReadingState: "در حال خواندن وضعیت برنامه", introStateReady: "وضعیت برنامه آماده است", introError: "برنامه نتوانست وضعیت اولیه را بخواند.", introLocalEngine: "موتور محلی برنامه", introBridgeUnavailable: "ارتباط با برنامه آماده نیست. برنامهٔ نصب‌شدهٔ ZEUS VPN را باز کنید و دوباره تلاش کنید.", introStateTimeout: "برنامه به‌موقع پاسخ نداد. دوباره تلاش کنید.", retry: "تلاش دوباره",
     accountAccess: "دسترسی حساب", welcomeToZeus: "به زئوس خوش آمدید", signInMozilla: "با حساب موزیلا وارد شوید", email: "ایمیل", password: "رمز عبور", signIn: "ورود", signInWithFirefox: "ورود با فایرفاکس", cancel: "لغو", loginHint: "صفحه ورود موزیلا داخل همین پنجره باز می‌شود.", freeMozilla: "رایگان با هر حساب موزیلا · ۵۰ گیگابایت در ماه", createAccount: "ساخت حساب رایگان",
     navigation: "ناوبری", primaryNavigation: "ناوبری اصلی", mobileNavigation: "ناوبری موبایل", liveChart: "نمودار ترافیک نشست زنده", commandCenter: "مرکز فرماندهی", locations: "موقعیت‌ها", statistics: "آمار", activity: "فعالیت", settings: "تنظیمات", home: "خانه", protectedByMozilla: "حفاظت‌شده توسط موزیلا",
     commandCenterEyebrow: "مرکز فرماندهی", commandCenterTitle: "حفاظت شما، در یک نگاه.", commandCenterLead: "نمایی روشن از ارتباطی که از زندگی دیجیتال شما محافظت می‌کند.", connectionState: "وضعیت اتصال", connect: "اتصال", disconnect: "قطع اتصال", stateDisconnected: "متصل نیست", stateConnecting: "در حال اتصال", stateConnected: "متصل", stateDisconnecting: "در حال قطع اتصال", stateReconnecting: "در حال اتصال دوباره", tapToConnect: "موقعیت را انتخاب کنید و حفاظت را فعال کنید.", securingConnection: "در حال ایمن‌سازی اتصال", protectedNow: "ترافیک شما محافظت می‌شود", disconnecting: "در حال بستن مسیر امن", reconnecting: "اتصال از دست رفت؛ تلاش دوباره", actualStateOnly: "فقط وضعیت واقعی شبکه",
@@ -76,6 +76,11 @@ const dialogReturnFocus = new Map();
 let toastTimer = null;
 let introFinished = false;
 let introTimer = null;
+let bridgePollTimer = null;
+let bridgeEventsRegistered = false;
+let bootstrapAttempt = 0;
+const BRIDGE_WAIT_MS = 8000;
+const SNAPSHOT_WAIT_MS = 15000;
 let pinging = false;
 let adminReason = "tun";
 let loginStep = null;
@@ -1473,14 +1478,32 @@ function completeIntro() {
   requestAnimationFrame(() => $("#intro-screen").classList.add("leaving"));
   introTimer = setTimeout(finishIntro, 480);
 }
+function initialSnapshot() {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(t("introStateTimeout"))), SNAPSHOT_WAIT_MS);
+    // Invoke in a promise so synchronous bridge errors and asynchronous failures
+    // follow the same error path. A late result cannot overwrite a retry.
+    Promise.resolve().then(() => api().GetSnapshot()).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); }
+    );
+  });
+}
 async function bootstrap() {
+  const attempt = ++bootstrapAttempt;
   showIntroStatus("introPreparing", "introReadingState");
   try {
-    await refreshSnapshot();
+    const state = await initialSnapshot();
+    if (attempt !== bootstrapAttempt || introFinished) return;
+    if (!state || typeof state !== "object" || !state.settings) throw new Error(t("introError"));
+    const previous = snap;
+    snap = state;
+    if (!previous || previous.account !== snap.account || previous.email !== snap.email || snap.status !== "connected") liveQuotaSample = null;
+    render();
     if (snap.loggedIn) loadServers(false);
     completeIntro();
   } catch (error) {
-    setIntroError(errText(error));
+    if (attempt === bootstrapAttempt && !introFinished) setIntroError(errText(error));
   }
 }
 
@@ -1630,7 +1653,11 @@ function wire() {
   $("#btn-confirm-yes").onclick = () => finishConfirm(true);
   $("#btn-confirm-no").onclick = () => finishConfirm(false);
   $("#modal-confirm").onclick = (event) => { if (event.target.id === "modal-confirm") finishConfirm(false); };
-  $("#intro-retry").onclick = () => { $("#intro-error").hidden = true; bootstrap(); };
+  $("#intro-retry").onclick = () => {
+    $("#intro-error").hidden = true;
+    bootstrapAttempt++;
+    waitForBridge();
+  };
   document.addEventListener("keydown", (event) => {
     const dialog = [$("#modal-confirm"), $("#modal-admin"), $("#panel-apps")].find((item) => !item.hidden);
     if (!dialog) return;
@@ -1675,17 +1702,45 @@ function handleStats(stats) {
   if (introFinished) { renderHomeQuota(); renderLiveMetrics(); if (currentScreen === "statistics") renderStatistics(); }
 }
 
-async function init() {
-  wire();
-  applyLocale();
-  window.runtime.EventsOn("state", handleState);
-  window.runtime.EventsOn("stats", handleStats);
-  window.runtime.EventsOn("notice", (message) => toast(message, 6000));
-  window.runtime.EventsOn("log", (line) => { if (logsLoaded || currentScreen === "activity") appendLog(line); });
-  await bootstrap();
+function waitForBridge() {
+  clearTimeout(bridgePollTimer);
+  const started = Date.now();
+  let warned = false;
+  showIntroStatus("introPreparing", "introConnectingBridge");
+  function poll() {
+    if (introFinished) return;
+    const app = window.go && window.go.main && window.go.main.App;
+    if (app && typeof app.GetSnapshot === "function" && window.runtime && typeof window.runtime.EventsOn === "function") {
+      try {
+        if (!bridgeEventsRegistered) {
+          window.runtime.EventsOn("state", handleState);
+          window.runtime.EventsOn("stats", handleStats);
+          window.runtime.EventsOn("notice", (message) => toast(message, 6000));
+          window.runtime.EventsOn("log", (line) => { if (logsLoaded || currentScreen === "activity") appendLog(line); });
+          bridgeEventsRegistered = true;
+        }
+        $("#intro-error").hidden = true;
+        bootstrap();
+      } catch (error) {
+        setIntroError(errText(error));
+      }
+      return;
+    }
+    if (!warned && Date.now() - started >= BRIDGE_WAIT_MS) {
+      warned = true;
+      setIntroError(t("introBridgeUnavailable"));
+    }
+    // Continue at a low rate so a late native bridge can recover automatically.
+    bridgePollTimer = setTimeout(poll, 250);
+  }
+  poll();
 }
 
-(function waitForBridge() {
-  if (window.go && window.go.main && window.runtime) init().catch((error) => setIntroError(errText(error)));
-  else setTimeout(waitForBridge, 20);
-})();
+try {
+  // Install the retry control before waiting for native bindings.
+  wire();
+  applyLocale();
+  waitForBridge();
+} catch (error) {
+  setIntroError(errText(error));
+}
